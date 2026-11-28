@@ -1996,6 +1996,8 @@ void LZ4_attach_dictionary(LZ4_stream_t *workingStream,
          */
 		if (workingStream->internal_donotuse.currentOffset == 0) {
 			workingStream->internal_donotuse.currentOffset = 64 KB;
+			/* no longer a cleared table : LZ4_prepareTable() must check it */
+            workingStream->internal_donotuse.tableType = (U32)byU32;
 		}
 
 		/* Don't actually attach an empty dictionary.
@@ -2076,9 +2078,9 @@ int LZ4_compress_fast_continue(LZ4_stream_t *LZ4_stream, const char *source,
 	/* Check overlapping input/dictionary space */
 	{
 		const char *const sourceEnd = source + inputSize;
-		if ((sourceEnd > (const char *)streamPtr->dictionary) &&
-		    (sourceEnd < dictEnd)) {
-			streamPtr->dictSize = (U32)(dictEnd - sourceEnd);
+	if ((sourceEnd > (const char*)streamPtr->dictionary) && (source < dictEnd)) {
+            /* only the part of the dictionary beyond input remains */
+            streamPtr->dictSize = (sourceEnd < dictEnd) ? (U32)(dictEnd - sourceEnd) : 0;
 			if (streamPtr->dictSize > 64 KB)
 				streamPtr->dictSize = 64 KB;
 			if (streamPtr->dictSize < 4)
@@ -3234,6 +3236,8 @@ int LZ4_setStreamDecode(LZ4_streamDecode_t *LZ4_streamDecode,
  */
 int LZ4_decoderRingBufferSize(int maxBlockSize)
 {
+    /* the margin must cover the widest write beyond a copy (63 bytes, LZ4_wildCopy64), minus 2 */
+    LZ4_STATIC_ASSERT(LZ4_DECODER_RING_BUFFER_SIZE(0) - 65536 >= 63 - 2);
 	if (maxBlockSize < 0)
 		return 0;
 	if (maxBlockSize > LZ4_MAX_INPUT_SIZE)

@@ -151,7 +151,7 @@ extern "C" {
 /*------   Version   ------*/
 #define LZ4_VERSION_MAJOR 1 /* for breaking interface changes  */
 #define LZ4_VERSION_MINOR 10 /* for new (non-breaking) interface capabilities */
-#define LZ4_VERSION_RELEASE 0 /* for tweaks, bug-fixes, or development */
+#define LZ4_VERSION_RELEASE 1 /* for tweaks, bug-fixes, or development */
 
 #define LZ4_VERSION_NUMBER                                                     \
 	(LZ4_VERSION_MAJOR * 100 * 100 + LZ4_VERSION_MINOR * 100 +             \
@@ -529,7 +529,7 @@ LZ4LIB_API int LZ4_setStreamDecode(LZ4_streamDecode_t *LZ4_streamDecode,
  */
 LZ4LIB_API int LZ4_decoderRingBufferSize(int maxBlockSize);
 #define LZ4_DECODER_RING_BUFFER_SIZE(maxBlockSize)                             \
-	(65536 + 14 +                                                          \
+	(65536 + 64 +                                                          \
 	 (maxBlockSize)) /* for static allocation; maxBlockSize presumed valid */
 
 /*! LZ4_decompress_safe_continue() :
