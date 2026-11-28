@@ -2376,36 +2376,28 @@ LZ4_FORCE_INLINE int LZ4_decompress_unsafe_generic(
 **/
 typedef size_t Rvl_t;
 static const Rvl_t rvl_error = (Rvl_t)(-1);
-LZ4_FORCE_INLINE Rvl_t read_variable_length(const BYTE **ip, const BYTE *ilimit,
-					    int initial_check)
+LZ4_FORCE_INLINE Rvl_t 
+read_variable_length(const BYTE** ipPtr, const BYTE* ilimit)
 {
 	Rvl_t s, length = 0;
-	assert(ip != NULL);
-	assert(*ip != NULL);
+	assert(ipPtr != NULL);
+	assert(*ipPtr != NULL);
 	assert(ilimit != NULL);
-	if (initial_check &&
-	    unlikely((*ip) >= ilimit)) { /* read limit reached */
+	if (unlikely((*ipPtr) >= ilimit)) {    /* read limit reached */
 		return rvl_error;
 	}
-	s = **ip;
-	(*ip)++;
+	s = **ipPtr;
+	(*ipPtr)++;
 	length += s;
-	if (unlikely((*ip) > ilimit)) { /* read limit reached */
-		return rvl_error;
-	}
-	/* accumulator overflow detection (32-bit mode only) */
-	if ((sizeof(length) < 8) && unlikely(length > ((Rvl_t)(-1) / 2))) {
-		return rvl_error;
-	}
 	if (likely(s != 255))
 		return length;
 	do {
-		s = **ip;
-		(*ip)++;
+	if (unlikely((*ipPtr) >= ilimit)) {    /* read limit reached */
+            return rvl_error;
+        }
+		s = **ipPtr;
+		(*ipPtr)++;
 		length += s;
-		if (unlikely((*ip) > ilimit)) { /* read limit reached */
-			return rvl_error;
-		}
 		/* accumulator overflow detection (32-bit mode only) */
 		if ((sizeof(length) < 8) &&
 		    unlikely(length > ((Rvl_t)(-1) / 2))) {
@@ -2501,7 +2493,7 @@ if (ip > iend-(16 + 1/*max lit + offset + nextToken*/)) { goto safe_literal_copy
 
 			/* decode literal length */
 			if (length == RUN_MASK) {
-				size_t const addl = read_variable_length(&ip, iend, 0);
+				size_t const addl = read_variable_length(&ip, iend - RUN_MASK);
 				if (addl == rvl_error) {
 					DEBUGLOG(
 						6,
@@ -2551,8 +2543,8 @@ if (ip > iend-(16 + 1/*max lit + offset + nextToken*/)) { goto safe_literal_copy
 				 (unsigned)length, (unsigned)length + MINMATCH);
 
 			if (length == ML_MASK) {
-				size_t const addl = read_variable_length(
-					&ip, iend - LASTLITERALS + 1, 0);
+				/* after match length extension bytes, at least 1 token + LASTLITERALS literals must remain */
+                size_t const addl = read_variable_length(&ip, iend - (1 + LASTLITERALS));
 				if (addl == rvl_error) {
 					DEBUGLOG(
 						5,
@@ -2748,7 +2740,7 @@ if (ip > iend-(16 + 1/*max lit + offset + nextToken*/)) { goto safe_literal_copy
 			/* decode literal length */
 			if (length == RUN_MASK) {
 				size_t const addl = read_variable_length(
-					&ip, iend - RUN_MASK, 1);
+					&ip, iend - RUN_MASK);
 				if (addl == rvl_error) {
 					goto _output_error;
 				}
@@ -2874,8 +2866,8 @@ if (ip > iend-(16 + 1/*max lit + offset + nextToken*/)) { goto safe_literal_copy
 
 		_copy_match:
 			if (length == ML_MASK) {
-				size_t const addl = read_variable_length(
-					&ip, iend - LASTLITERALS + 1, 0);
+				/* after match length extension bytes, at least 1 token + LASTLITERALS literals must remain */
+                size_t const addl = read_variable_length(&ip, iend - (1 + LASTLITERALS));
 				if (addl == rvl_error) {
 					goto _output_error;
 				}
