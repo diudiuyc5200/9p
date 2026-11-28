@@ -757,10 +757,10 @@ int LZ4_compress_destSize_extState(void *state, const char *src, char *dst,
 
 #include <linux/types.h>
 #include <linux/limits.h>
-typedef int8_t LZ4_i8;
-typedef uint8_t LZ4_byte;
-typedef uint16_t LZ4_u16;
-typedef uint32_t LZ4_u32;
+typedef int8_t         LZ4_i8;
+  typedef unsigned char  LZ4_byte;
+  typedef uint16_t       LZ4_u16;
+  typedef uint32_t       LZ4_u32;
 
 /*! LZ4_stream_t :
  *  Never ever use below internal definitions directly !
