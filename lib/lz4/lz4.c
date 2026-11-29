@@ -1619,7 +1619,7 @@ int LZ4_compress_fast_extState(void *state, const char *source, char *dest,
 	/* a freshly initialized state is valid for _fastReset() */
     LZ4_stream_t* const s = LZ4_initStream(state, sizeof(LZ4_stream_t));
     assert(s != NULL);
-    return LZ4_compress_fast_extState_fastReset(s, source, dest, inputSize, maxOutputSize, acceleration)
+    return LZ4_compress_fast_extState_fastReset(s, source, dest, inputSize, maxOutputSize, acceleration);
 }
 
 /**
