@@ -73,6 +73,10 @@ extern "C" {
 #include <linux/export.h>
 #include <linux/string.h>
 
+#if defined(CONFIG_ARM64)
+#include <asm/neon.h>
+#endif
+
 #include "lz4armv8/lz4accel.h"
 
 #define LZ4_FORCE_INLINE static inline __attribute__((always_inline))
