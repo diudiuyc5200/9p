@@ -3,7 +3,7 @@
 #include <linux/crypto.h>
 #include <linux/vmalloc.h>
 #include <crypto/algapi.h>
-#include "lz4k_oplus.h"
+#include "lz4k.h"
 
 
 struct lz4k_ctx {

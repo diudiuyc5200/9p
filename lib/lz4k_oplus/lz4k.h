@@ -160,3 +160,4 @@ int lz4k_decompress(
 	void *const dest,
 	unsigned source_max,
 	unsigned dest_max);
+

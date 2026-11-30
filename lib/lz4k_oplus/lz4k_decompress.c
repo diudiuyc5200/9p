@@ -1,4 +1,4 @@
-#include "lz4k_oplus.h"
+#include "lz4k.h"
 #define MASK_3B 0X00FFFFFF
 
 static const BYTE *get_size(
