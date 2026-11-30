@@ -271,12 +271,12 @@ static int LZ4_isAligned(const void *ptr, size_t alignment)
 *  Types
 **************************************/
 #include <linux/types.h>
-typedef unsigned char BYTE; /*uint8_t not necessarily blessed to alias arbitrary type*/
-  typedef uint16_t      U16;
-  typedef uint32_t      U32;
-  typedef  int32_t      S32;
-  typedef uint64_t      U64;
-  typedef uintptr_t     uptrval;
+typedef uint8_t BYTE;
+typedef uint16_t U16;
+typedef uint32_t U32;
+typedef int32_t S32;
+typedef uint64_t U64;
+typedef uintptr_t uptrval;
 
 #if defined(__x86_64__)
 typedef U64 reg_t; /* 64-bits in x32 mode */
