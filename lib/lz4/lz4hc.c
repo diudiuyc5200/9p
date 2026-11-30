@@ -1903,12 +1903,9 @@ static int LZ4HC_compress_generic_dictCtx(LZ4HC_CCtx_internal *const ctx,
 			ctx, src, dst, srcSizePtr, dstCapacity, cLevel, limit);
 	} else if (position == 0 && *srcSizePtr > 4 KB &&
 		   isStateCompatible(ctx, ctx->dictCtx)) {
-		   /* parameters belong to the working context, not to the dictionary */
-        LZ4_i8 const favorDecSpeed = ctx->favorDecSpeed;
 		LZ4_memcpy(ctx, ctx->dictCtx, sizeof(LZ4HC_CCtx_internal));
 		LZ4HC_setExternalDict(ctx, (const BYTE *)src);
 		ctx->compressionLevel = (short)cLevel;
-		ctx->favorDecSpeed = favorDecSpeed;
 		return LZ4HC_compress_generic_noDictCtx(
 			ctx, src, dst, srcSizePtr, dstCapacity, cLevel, limit);
 	} else {
@@ -2067,11 +2064,7 @@ void LZ4_resetStreamHC_fast(LZ4_streamHC_t *LZ4_streamHCPtr,
 	DEBUGLOG(5, "LZ4_resetStreamHC_fast(%p, %d)", LZ4_streamHCPtr,
 		 compressionLevel);
 	if (s->dirty) {
-	/* a failed compression left the tables in an undefined state : start from scratch,
-         * but preserve parameters, as a reset without prior failure would */
-        LZ4_i8 const favorDecSpeed = s->favorDecSpeed;
 		LZ4_initStreamHC(LZ4_streamHCPtr, sizeof(*LZ4_streamHCPtr));
-		s->favorDecSpeed = favorDecSpeed;
 	} else {
 		assert(s->end >= s->prefixStart);
 		s->dictLimit += (U32)(s->end - s->prefixStart);
@@ -2116,14 +2109,11 @@ int LZ4_loadDictHC(LZ4_streamHC_t *LZ4_streamHCPtr, const char *dictionary,
 		dictionary += (size_t)dictSize - 64 KB;
 		dictSize = 64 KB;
 	}
-/* need a full initialization, there are bad side-effects when using resetFast(),
-     * but preserve parameters */
+	/* need a full initialization, there are bad side-effects when using resetFast() */
 	{
 		int const cLevel = ctxPtr->compressionLevel;
-		LZ4_i8 const favorDecSpeed = ctxPtr->favorDecSpeed;
 		LZ4_initStreamHC(LZ4_streamHCPtr, sizeof(*LZ4_streamHCPtr));
 		LZ4_setCompressionLevel(LZ4_streamHCPtr, cLevel);
-		ctxPtr->favorDecSpeed = favorDecSpeed;
 		cp = LZ4HC_getCLevelParams(cLevel);
 	}
 	LZ4HC_init_internal(ctxPtr, (const BYTE *)dictionary);
