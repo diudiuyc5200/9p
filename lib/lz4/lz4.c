@@ -468,7 +468,7 @@ LZ4_FORCE_INLINE void LZ4_memcpy_using_offset_base(BYTE *dstPtr,
 	if (offset < 8) {
 		LZ4_write32(dstPtr,
 			    0); /* silence an msan warning when offset==0 */
-		assert(offset != 1);   /* offset==0 happens on testing */
+		assert(offset >= 3);
         LZ4_memcpy(dstPtr, srcPtr, 2);
         LZ4_memcpy(dstPtr + 2, srcPtr + 2, 2);
 		srcPtr += inc32table[offset];
@@ -2497,11 +2497,10 @@ LZ4_FORCE_INLINE int __LZ4_decompress_generic(
 				 (unsigned)(op - (BYTE *)dst),
 				 (unsigned)length);
 
-if (ip > iend-(16 + 1/*max lit + offset + nextToken*/)) { goto safe_literal_copy_early; }
-
 			/* decode literal length */
 			if (length == RUN_MASK) {
-				size_t const addl = read_variable_length(&ip, iend, 0);
+				size_t const addl = read_variable_length(
+					&ip, iend - RUN_MASK, 1);
 				if (addl == rvl_error) {
 					DEBUGLOG(
 						6,
@@ -2509,8 +2508,10 @@ if (ip > iend-(16 + 1/*max lit + offset + nextToken*/)) { goto safe_literal_copy
 					goto _output_error;
 				}
 				length += addl;
-			cpy = op+length;
-                if (unlikely((uptrval)(cpy)<(uptrval)(op))) { goto _output_error; } /* overflow detection */
+				if (unlikely((uptrval)(op) + length <
+					     (uptrval)(op))) {
+					goto _output_error;
+				} /* overflow detection */
 				if (unlikely((uptrval)(ip) + length <
 					     (uptrval)(ip))) {
 					goto _output_error;
@@ -2522,11 +2523,18 @@ if (ip > iend-(16 + 1/*max lit + offset + nextToken*/)) { goto safe_literal_copy
                 if ((op+length>oend-64) || (ip+length>iend-64)) { goto safe_literal_copy; }
                 LZ4_wildCopy64(op, ip, op+length);
               #else
-			if ((cpy>oend-32) || (ip+length>iend-32)) { goto safe_literal_copy; }
-                LZ4_wildCopy32(op, ip, cpy);
-                #endif
-                ip += length; op = cpy;
-            } else {
+				if ((op + length > oend - 32) ||
+				    (ip + length > iend - 32)) {
+					goto safe_literal_copy;
+				}
+				LZ4_wildCopy32(op, ip, op + length);
+				#endif
+				ip += length;
+				op += length;
+			} else if (ip <=
+				   iend - (16 +
+					   1 /*max lit + offset + nextToken*/)) {
+				/* We don't need to check oend, since we check it once for each loop below */
 				DEBUGLOG(7,
 					 "copy %u bytes in a 16-bytes stripe",
 					 (unsigned)length);
@@ -2534,6 +2542,8 @@ if (ip > iend-(16 + 1/*max lit + offset + nextToken*/)) { goto safe_literal_copy
 				LZ4_memcpy(op, ip, 16);
 				ip += length;
 				op += length;
+			} else {
+				goto safe_literal_copy;
 			}
 
 			/* get offset */
@@ -2741,10 +2751,6 @@ if (ip > iend-(16 + 1/*max lit + offset + nextToken*/)) { goto safe_literal_copy
 				goto _copy_match;
 			}
 
-#if LZ4_FAST_DEC_LOOP
-        safe_literal_copy_early:
-#endif
-
 			/* decode literal length */
 			if (length == RUN_MASK) {
 				size_t const addl = read_variable_length(
@@ -2763,12 +2769,11 @@ if (ip > iend-(16 + 1/*max lit + offset + nextToken*/)) { goto safe_literal_copy
 				} /* overflow detection */
 			}
 
-	/* copy literals */
-			cpy = op + length;
-			
 #if LZ4_FAST_DEC_LOOP
 		safe_literal_copy:
 #endif
+			/* copy literals */
+			cpy = op + length;
 
 			LZ4_STATIC_ASSERT(MFLIMIT >= WILDCOPYLENGTH);
 			if ((cpy > oend - MFLIMIT) ||
