@@ -1594,23 +1594,6 @@ LZ4_FORCE_INLINE int LZ4_compress_generic(
 		dictIssue, acceleration);
 }
 
-/* values < 1 select the default, values > LZ4_ACCELERATION_MAX are capped */
-static int LZ4_clampAcceleration(int acceleration)
-{
-    if (acceleration < 1) return LZ4_ACCELERATION_DEFAULT;
-    if (acceleration > LZ4_ACCELERATION_MAX) return LZ4_ACCELERATION_MAX;
-    return acceleration;
-}
-
-/* table type for inputs too large for byU16.
- * byPtr (32-bit only) requires src > LZ4_DISTANCE_MAX,
- * so that empty (NULL) entries are always beyond the maximum distance */
-static tableType_t LZ4_largeInputTableType(const char* src)
-{
-    (void)src;   /* unused on 64-bit systems */
-    return ((sizeof(void*)==4) && ((uptrval)src > LZ4_DISTANCE_MAX)) ? byPtr : byU32;
-}
-
 int LZ4_compress_fast_extState(void *state, const char *source, char *dest,
 			       int inputSize, int maxOutputSize,
 			       int acceleration)
@@ -1618,7 +1601,10 @@ int LZ4_compress_fast_extState(void *state, const char *source, char *dest,
 	LZ4_stream_t_internal *const ctx =
 		&LZ4_initStream(state, sizeof(LZ4_stream_t))->internal_donotuse;
 	assert(ctx != NULL);
-	acceleration = LZ4_clampAcceleration(acceleration);
+	if (acceleration < 1)
+		acceleration = LZ4_ACCELERATION_DEFAULT;
+	if (acceleration > LZ4_ACCELERATION_MAX)
+		acceleration = LZ4_ACCELERATION_MAX;
 	if (maxOutputSize >= LZ4_compressBound(inputSize)) {
 		if (inputSize < LZ4_64Klimit) {
 			return LZ4_compress_generic(ctx, source, dest,
@@ -1626,7 +1612,16 @@ int LZ4_compress_fast_extState(void *state, const char *source, char *dest,
 						    notLimited, byU16, noDict,
 						    noDictIssue, acceleration);
 		} else {
-			return LZ4_compress_generic(ctx, source, dest, inputSize, NULL, 0, notLimited, LZ4_largeInputTableType(source), noDict, noDictIssue, acceleration);
+			const tableType_t tableType =
+				((sizeof(void *) == 4) &&
+				 ((uptrval)source > LZ4_DISTANCE_MAX)) ?
+					byPtr :
+					byU32;
+			return LZ4_compress_generic(ctx, source, dest,
+						    inputSize, NULL, 0,
+						    notLimited, tableType,
+						    noDict, noDictIssue,
+						    acceleration);
 		}
 	} else {
 		if (inputSize < LZ4_64Klimit) {
@@ -1635,7 +1630,15 @@ int LZ4_compress_fast_extState(void *state, const char *source, char *dest,
 				maxOutputSize, limitedOutput, byU16, noDict,
 				noDictIssue, acceleration);
 		} else {
-			return LZ4_compress_generic(ctx, source, dest, inputSize, NULL, maxOutputSize, limitedOutput, LZ4_largeInputTableType(source), noDict, noDictIssue, acceleration);
+			const tableType_t tableType =
+				((sizeof(void *) == 4) &&
+				 ((uptrval)source > LZ4_DISTANCE_MAX)) ?
+					byPtr :
+					byU32;
+			return LZ4_compress_generic(
+				ctx, source, dest, inputSize, NULL,
+				maxOutputSize, limitedOutput, tableType, noDict,
+				noDictIssue, acceleration);
 		}
 	}
 }
@@ -1655,7 +1658,10 @@ int LZ4_compress_fast_extState_fastReset(void *state, const char *src,
 {
 	LZ4_stream_t_internal *const ctx =
 		&((LZ4_stream_t *)state)->internal_donotuse;
-	acceleration = LZ4_clampAcceleration(acceleration);
+	if (acceleration < 1)
+		acceleration = LZ4_ACCELERATION_DEFAULT;
+	if (acceleration > LZ4_ACCELERATION_MAX)
+		acceleration = LZ4_ACCELERATION_MAX;
 	assert(ctx != NULL);
 
 	if (dstCapacity >= LZ4_compressBound(srcSize)) {
@@ -1674,7 +1680,11 @@ int LZ4_compress_fast_extState_fastReset(void *state, const char *src,
 					noDictIssue, acceleration);
 			}
 		} else {
-			const tableType_t tableType = LZ4_largeInputTableType(src);
+			const tableType_t tableType =
+				((sizeof(void *) == 4) &&
+				 ((uptrval)src > LZ4_DISTANCE_MAX)) ?
+					byPtr :
+					byU32;
 			LZ4_prepareTable(ctx, srcSize, tableType);
 			return LZ4_compress_generic(ctx, src, dst, srcSize,
 						    NULL, 0, notLimited,
@@ -1697,7 +1707,11 @@ int LZ4_compress_fast_extState_fastReset(void *state, const char *src,
 					noDict, noDictIssue, acceleration);
 			}
 		} else {
-			const tableType_t tableType = LZ4_largeInputTableType(src);
+			const tableType_t tableType =
+				((sizeof(void *) == 4) &&
+				 ((uptrval)src > LZ4_DISTANCE_MAX)) ?
+					byPtr :
+					byU32;
 			LZ4_prepareTable(ctx, srcSize, tableType);
 			return LZ4_compress_generic(ctx, src, dst, srcSize,
 						    NULL, dstCapacity,
@@ -1750,7 +1764,6 @@ static int LZ4_compress_destSize_extState_internal(LZ4_stream_t *state,
 	void *const s = LZ4_initStream(state, sizeof(*state));
 	assert(s != NULL);
 	(void)s;
-acceleration = LZ4_clampAcceleration(acceleration);
 
 	if (targetDstSize >=
 	    LZ4_compressBound(
@@ -1765,7 +1778,17 @@ acceleration = LZ4_clampAcceleration(acceleration);
 						    fillOutput, byU16, noDict,
 						    noDictIssue, acceleration);
 		} else {
-			return LZ4_compress_generic(&state->internal_donotuse, src, dst, *srcSizePtr, srcSizePtr, targetDstSize, fillOutput, LZ4_largeInputTableType(src), noDict, noDictIssue, acceleration);
+			tableType_t const addrMode =
+				((sizeof(void *) == 4) &&
+				 ((uptrval)src > LZ4_DISTANCE_MAX)) ?
+					byPtr :
+					byU32;
+			return LZ4_compress_generic(&state->internal_donotuse,
+						    src, dst, *srcSizePtr,
+						    srcSizePtr, targetDstSize,
+						    fillOutput, addrMode,
+						    noDict, noDictIssue,
+						    acceleration);
 		}
 	}
 }
@@ -1901,10 +1924,7 @@ int LZ4_loadDict_internal(LZ4_stream_t *LZ4_dict, const char *dictionary,
      * in LZ4_compress_fast_continue() where it uses noDictIssue even when the
      * dictionary isn't a full 64k. */
 	dict->currentOffset += 64 KB;
-/* no longer a cleared table : LZ4_prepareTable() must check it,
-     * even when the dictionary is too small to be used */
-    dict->tableType = (U32)tableType;
-    
+
 	if (dictSize < (int)HASH_UNIT) {
 		return 0;
 	}
@@ -1913,6 +1933,7 @@ int LZ4_loadDict_internal(LZ4_stream_t *LZ4_dict, const char *dictionary,
 		p = dictEnd - 64 KB;
 	dict->dictionary = p;
 	dict->dictSize = (U32)(dictEnd - p);
+	dict->tableType = (U32)tableType;
 	idx32 = dict->currentOffset - dict->dictSize;
 
 	while (p <= dictEnd - HASH_UNIT) {
@@ -2011,13 +2032,6 @@ static void LZ4_renormDictT(LZ4_stream_t_internal *LZ4_dict, int nextSize)
 	}
 }
 
-/* The history covers neither the full window (64 KB) nor all positions since the start of indexes :
- * the table may contain stale entries, from before the history, which must be rejected (dictSmall). */
-static int LZ4_isDictSmall(const LZ4_stream_t_internal* streamPtr)
-{
-    return (streamPtr->dictSize < 64 KB) && (streamPtr->dictSize < streamPtr->currentOffset);
-}
-
 int LZ4_compress_fast_continue(LZ4_stream_t *LZ4_stream, const char *source,
 			       char *dest, int inputSize, int maxOutputSize,
 			       int acceleration)
@@ -2037,7 +2051,10 @@ int LZ4_compress_fast_continue(LZ4_stream_t *LZ4_stream, const char *source,
         LZ4_prepareTable(streamPtr, inputSize, byU32);
         
 	LZ4_renormDictT(streamPtr, inputSize); /* fix index overflow */
-acceleration = LZ4_clampAcceleration(acceleration);
+	if (acceleration < 1)
+		acceleration = LZ4_ACCELERATION_DEFAULT;
+	if (acceleration > LZ4_ACCELERATION_MAX)
+		acceleration = LZ4_ACCELERATION_MAX;
 
 	/* invalidate tiny dictionaries */
 	if ((streamPtr->dictSize <
@@ -2075,7 +2092,8 @@ acceleration = LZ4_clampAcceleration(acceleration);
 
 	/* prefix mode : source data follows dictionary */
 	if (dictEnd == source) {
-		if (LZ4_isDictSmall(streamPtr))
+		if ((streamPtr->dictSize < 64 KB) &&
+		    (streamPtr->dictSize < streamPtr->currentOffset))
 			return LZ4_compress_generic(
 				streamPtr, source, dest, inputSize, NULL,
 				maxOutputSize, limitedOutput, tableType,
@@ -2116,8 +2134,9 @@ acceleration = LZ4_clampAcceleration(acceleration);
 					tableType, usingDictCtx, noDictIssue,
 					acceleration);
 			}
-		} else {  /* external dictionary in the current context */
-            if (LZ4_isDictSmall(streamPtr)) {
+		} else { /* small data <= 4 KB */
+			if ((streamPtr->dictSize < 64 KB) &&
+			    (streamPtr->dictSize < streamPtr->currentOffset)) {
 				result = LZ4_compress_generic(
 					streamPtr, source, dest, inputSize,
 					NULL, maxOutputSize, limitedOutput,
@@ -2146,7 +2165,8 @@ int LZ4_compress_forceExtDict(LZ4_stream_t *LZ4_dict, const char *source,
 
 	LZ4_renormDictT(streamPtr, srcSize);
 
-	if (LZ4_isDictSmall(streamPtr)) {
+	if ((streamPtr->dictSize < 64 KB) &&
+	    (streamPtr->dictSize < streamPtr->currentOffset)) {
 		result = LZ4_compress_generic(streamPtr, source, dest, srcSize,
 					      NULL, 0, notLimited, byU32,
 					      usingExtDict, dictSmall, 1);
