@@ -76,8 +76,8 @@
 #ifndef LZ4_FORCE_MEMORY_ACCESS /* can be defined externally */
 #if defined(__GNUC__) &&                                                       \
 	(defined(__ARM_ARCH_6__) || defined(__ARM_ARCH_6J__) ||                \
-	 defined(__ARM_ARCH_6K__) || defined(__ARM_ARCH_6Z__) || defined(__ARM_ARCH_6ZK__) || defined(__ARM_ARCH_6T2__) \
-  || (defined(__riscv) && defined(__riscv_zicclsm)) )
+	 defined(__ARM_ARCH_6K__) || defined(__ARM_ARCH_6Z__) ||               \
+	 defined(__ARM_ARCH_6ZK__) || defined(__ARM_ARCH_6T2__))
 #define LZ4_FORCE_MEMORY_ACCESS 2
 #elif (defined(__INTEL_COMPILER) && !defined(_WIN32)) || defined(__GNUC__) ||  \
 	defined(_MSC_VER)
@@ -450,8 +450,13 @@ static const int dec64table[8] = { 0, 0, 0, -1, -4, 1, 2, 3 };
 #ifndef LZ4_FAST_DEC_LOOP
 #if defined __i386__ || defined _M_IX86 || defined __x86_64__ || defined _M_X64
 #define LZ4_FAST_DEC_LOOP 1
-#  elif defined(__aarch64__)
-#    define LZ4_FAST_DEC_LOOP 1
+#elif defined(__aarch64__) && defined(__APPLE__)
+#define LZ4_FAST_DEC_LOOP 1
+#elif defined(__aarch64__) && !defined(__clang__)
+/* On non-Apple aarch64, we disable this optimization for clang because
+      * on certain mobile chipsets, performance is reduced with clang. For
+      * more information refer to https://github.com/lz4/lz4/pull/707 */
+#define LZ4_FAST_DEC_LOOP 1
 #else
 #define LZ4_FAST_DEC_LOOP 0
 #endif
@@ -468,9 +473,10 @@ LZ4_FORCE_INLINE void LZ4_memcpy_using_offset_base(BYTE *dstPtr,
 	if (offset < 8) {
 		LZ4_write32(dstPtr,
 			    0); /* silence an msan warning when offset==0 */
-		assert(offset >= 3);
-        LZ4_memcpy(dstPtr, srcPtr, 2);
-        LZ4_memcpy(dstPtr + 2, srcPtr + 2, 2);
+		dstPtr[0] = srcPtr[0];
+		dstPtr[1] = srcPtr[1];
+		dstPtr[2] = srcPtr[2];
+		dstPtr[3] = srcPtr[3];
 		srcPtr += inc32table[offset];
 		LZ4_memcpy(dstPtr + 4, srcPtr, 4);
 		srcPtr -= dec64table[offset];
@@ -483,19 +489,6 @@ LZ4_FORCE_INLINE void LZ4_memcpy_using_offset_base(BYTE *dstPtr,
 
 	LZ4_wildCopy8(dstPtr, srcPtr, dstEnd);
 }
-
-#ifdef __aarch64__
-/* customized variant of memcpy, which can overwrite up to 64 bytes beyond dstEnd */
-LZ4_FORCE_INLINE void
-LZ4_wildCopy64(void* dstPtr, const void* srcPtr, void* dstEnd)
-{
-    BYTE* d = (BYTE*)dstPtr;
-    const BYTE* s = (const BYTE*)srcPtr;
-    BYTE* const e = (BYTE*)dstEnd;
-
-    do { LZ4_memcpy(d,s,64); d+=64; s+=64; } while (d<e);
-}
-#endif
 
 /* customized variant of memcpy, which can overwrite up to 32 bytes beyond dstEnd
  * this version copies two times 16 bytes (instead of one time 32 bytes)
@@ -2519,16 +2512,11 @@ LZ4_FORCE_INLINE int __LZ4_decompress_generic(
 
 				/* copy literals */
 				LZ4_STATIC_ASSERT(MFLIMIT >= WILDCOPYLENGTH);
-				#ifdef __aarch64__
-                if ((op+length>oend-64) || (ip+length>iend-64)) { goto safe_literal_copy; }
-                LZ4_wildCopy64(op, ip, op+length);
-              #else
 				if ((op + length > oend - 32) ||
 				    (ip + length > iend - 32)) {
 					goto safe_literal_copy;
 				}
 				LZ4_wildCopy32(op, ip, op + length);
-				#endif
 				ip += length;
 				op += length;
 			} else if (ip <=
@@ -2677,13 +2665,9 @@ LZ4_FORCE_INLINE int __LZ4_decompress_generic(
 			/* copy match within block */
 			cpy = op + length;
 
-			assert((op <= oend) && (oend - op >= 64));
+			assert((op <= oend) && (oend - op >= 32));
 			if (unlikely(offset < 16)) {
 				LZ4_memcpy_using_offset(op, match, cpy, offset);
-				#ifdef __aarch64__
-            } else if (offset >= 64) {
-                LZ4_wildCopy64(op, match, cpy);
-    #endif
 			} else {
 				LZ4_wildCopy32(op, match, cpy);
 			}
