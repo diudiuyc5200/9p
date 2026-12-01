@@ -57,10 +57,6 @@
  */
 #define LZ4_ACCELERATION_MAX 65537
 
-#if defined(CONFIG_ARM64) && defined(CONFIG_KERNEL_MODE_NEON)
-#define __ARCH_HAS_LZ4_ACCELERATOR 1
-#endif
-
 /*-************************************
 *  CPU Feature Detection
 **************************************/
@@ -3314,11 +3310,9 @@ LZ4_FORCE_O2 ssize_t LZ4_arm64_decompress_safe_partial(const void *source,
 	/* Go fast if we can, keeping away from the end of buffers */
 	if (outputSize > LZ4_FAST_MARGIN && inputSize > LZ4_FAST_MARGIN &&
 	    lz4_decompress_accel_enable()) {
-	    kernel_neon_begin();
 		ret = lz4_decompress_asm(
 			&dstPtr, dest, dest + outputSize - LZ4_FAST_MARGIN,
 			&srcPtr, source + inputSize - LZ4_FAST_MARGIN, dip);
-			kernel_neon_end();
 		if (ret)
 			return -EIO;
 	}
@@ -3341,11 +3335,9 @@ LZ4_FORCE_O2 ssize_t LZ4_arm64_decompress_safe(const void *source, void *dest,
 	/* Go fast if we can, keeping away from the end of buffers */
 	if (outputSize > LZ4_FAST_MARGIN && inputSize > LZ4_FAST_MARGIN &&
 	    lz4_decompress_accel_enable()) {
-	    kernel_neon_begin();
 		ret = lz4_decompress_asm(
 			&dstPtr, dest, dest + outputSize - LZ4_FAST_MARGIN,
 			&srcPtr, source + inputSize - LZ4_FAST_MARGIN, dip);
-			kernel_neon_end();
 		if (ret)
 			return -EIO;
 	}
