@@ -1,5 +1,5 @@
 GCOV_PROFILE := y
-ccflags-y += -O3 -fno-tree-vectorize
+ccflags-y += -O3
 obj-$(CONFIG_CRYPTO_LZ4K_OPLUS) += crypto_lz4k_oplus.o
 
 crypto_lz4k_oplus-y := \
