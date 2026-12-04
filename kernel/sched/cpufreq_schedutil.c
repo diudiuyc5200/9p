@@ -20,7 +20,7 @@
 #include "sched.h"
 #include <linux/kernel.h>
 
-#define SUGOV_KTHREAD_PRIORITY	60
+#define SUGOV_KTHREAD_PRIORITY	70
 
 struct sugov_tunables {
 	struct gov_attr_set attr_set;
@@ -494,7 +494,7 @@ static unsigned int sugov_next_freq_shared(struct sugov_cpu *sg_cpu, u64 time)
 unsigned int next_f = get_next_freq(sg_policy, util, max);
 
 	/* ========= 新增：中核cluster强制保底高频 ========= */
-	if (policy->cpu == 4 && util > 70) {
+	if (policy->cpu == 4 && util > 60) {
 		unsigned int target = policy->max * 70 / 100;
 		if (next_f < target)
 			next_f = target;
